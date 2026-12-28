@@ -1,89 +1,92 @@
-CREATE OR REPLACE FUNCTION upsert_assets(
-    p_ticker VARCHAR,
-    p_name VARCHAR,
-    p_market VARCHAR,
-    p_locale VARCHAR,
-    p_primary_exchange VARCHAR,
-    p_type VARCHAR,
-    p_active BOOLEAN,
-    p_currency_symbol VARCHAR,
-    p_currency_name VARCHAR,
-    p_cik INTEGER,
-    p_composite_figi VARCHAR,
-    p_share_class_figi VARCHAR,
-    p_base_currency_symbol VARCHAR,
-    p_base_currency_name VARCHAR,
-    p_last_updated_utc TIMESTAMPTZ
-)
-RETURNS VOID
-LANGUAGE plpgsql
-AS $$
-DECLARE
+CREATE OR REPLACE PROCEDURE upsert_assets (
+    p_ticker                IN VARCHAR2,
+    p_name                  IN VARCHAR2,
+    p_market                IN VARCHAR2,
+    p_locale                IN VARCHAR2,
+    p_primary_exchange      IN VARCHAR2,
+    p_type                  IN VARCHAR2,
+    p_active                IN NUMBER,
+    p_currency_symbol       IN VARCHAR2,
+    p_currency_name         IN VARCHAR2,
+    p_cik                   IN INTEGER,
+    p_composite_figi        IN VARCHAR2,
+    p_share_class_figi      IN VARCHAR2,
+    p_base_currency_symbol  IN VARCHAR2,
+    p_base_currency_name    IN VARCHAR2,
+    p_last_updated_utc      IN TIMESTAMP WITH TIME ZONE
+) AS
     v_ticker_type_id SMALLINT;
+    e_ticker_type_not_found EXCEPTION;
+    PRAGMA EXCEPTION_INIT(e_ticker_type_not_found, -20001);
 BEGIN
-    -- Obtener ticker_type_id desde tabla de control
-    SELECT id
-    INTO v_ticker_type_id
-    FROM ticker_types
-    WHERE code = p_type
-    LIMIT 1;
+    -- 1. Obtener y validar el ticker_type_id desde la tabla maestra
+BEGIN
+SELECT id
+INTO v_ticker_type_id
+FROM ticker_types
+WHERE code = p_type
+  AND ROWNUM = 1;
+EXCEPTION
+        WHEN NO_DATA_FOUND THEN
+            v_ticker_type_id := NULL;
+END;
 
     IF v_ticker_type_id IS NULL THEN
-        RAISE EXCEPTION 'Ticker type not found for code: %', p_type;
-    END IF;
+        RAISE_APPLICATION_ERROR(-20001, 'Ticker type not found for code: ' || p_type);
+END IF;
 
-    INSERT INTO assets (
-        ticker,
-        name,
-        market,
-        locale,
-        primary_exchange,
-        type,
-        ticker_type_id,
-        active,
-        currency_symbol,
-        currency_name,
-        cik,
-        composite_figi,
-        share_class_figi,
-        base_currency_symbol,
-        base_currency_name,
-        last_updated_utc
-    )
-    VALUES (
-        p_ticker,
-        p_name,
-        p_market,
-        p_locale,
-        p_primary_exchange,
-        p_type,
-        v_ticker_type_id,
-        p_active,
-        p_currency_symbol,
-        p_currency_name,
-        p_cik,
-        p_composite_figi,
-        p_share_class_figi,
-        p_base_currency_symbol,
-        p_base_currency_name,
-        p_last_updated_utc
-    )
-    ON CONFLICT (ticker, market)
-    DO UPDATE SET
-        name = EXCLUDED.name,
-        locale = EXCLUDED.locale,
-        primary_exchange = EXCLUDED.primary_exchange,
-        type = EXCLUDED.type,
-        ticker_type_id = EXCLUDED.ticker_type_id,
-        active = EXCLUDED.active,
-        currency_symbol = EXCLUDED.currency_symbol,
-        currency_name = EXCLUDED.currency_name,
-        cik = EXCLUDED.cik,
-        composite_figi = EXCLUDED.composite_figi,
-        share_class_figi = EXCLUDED.share_class_figi,
-        base_currency_symbol = EXCLUDED.base_currency_symbol,
-        base_currency_name = EXCLUDED.base_currency_name,
-        last_updated_utc = EXCLUDED.last_updated_utc;
+    -- 2. Operación Upsert utilizando MERGE INTO (Estándar optimizado para Oracle)
+MERGE INTO assets dest
+    USING (
+        SELECT
+            p_ticker AS ticker,
+            p_name AS name,
+            p_market AS market,
+            p_locale AS locale,
+            p_primary_exchange AS primary_exchange,
+            p_type AS type,
+            v_ticker_type_id AS ticker_type_id,
+            p_active AS active,
+            p_currency_symbol AS currency_symbol,
+            p_currency_name AS currency_name,
+            p_cik AS cik,
+            p_composite_figi AS composite_figi,
+            p_share_class_figi AS share_class_figi,
+            p_base_currency_symbol AS base_currency_symbol,
+            p_base_currency_name AS base_currency_name,
+            p_last_updated_utc AS last_updated_utc
+        FROM DUAL
+    ) src
+    ON (dest.ticker = src.ticker AND dest.market = src.market)
+    WHEN MATCHED THEN
+        UPDATE SET
+            dest.name = src.name,
+            dest.locale = src.locale,
+            dest.primary_exchange = src.primary_exchange,
+            dest.type = src.type,
+            dest.ticker_type_id = src.ticker_type_id,
+            dest.active = src.active,
+            dest.currency_symbol = src.currency_symbol,
+            dest.currency_name = src.currency_name,
+            dest.cik = src.cik,
+            dest.composite_figi = src.composite_figi,
+            dest.share_class_figi = src.share_class_figi,
+            dest.base_currency_symbol = src.base_currency_symbol,
+            dest.base_currency_name = src.base_currency_name,
+            dest.last_updated_utc = src.last_updated_utc
+    WHEN NOT MATCHED THEN
+        INSERT (
+                ticker, name, market, locale, primary_exchange, type,
+                ticker_type_id, active, currency_symbol, currency_name,
+                cik, composite_figi, share_class_figi, base_currency_symbol,
+                base_currency_name, last_updated_utc
+            ) VALUES (
+                         src.ticker, src.name, src.market, src.locale, src.primary_exchange, src.type,
+                         src.ticker_type_id, src.active, src.currency_symbol, src.currency_name,
+                         src.cik, src.composite_figi, src.share_class_figi, src.base_currency_symbol,
+                         src.base_currency_name, src.last_updated_utc
+                     );
 
-END;
-$$;
+COMMIT;
+END upsert_assets;
+/

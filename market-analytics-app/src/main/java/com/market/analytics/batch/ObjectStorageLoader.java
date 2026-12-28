@@ -59,7 +59,7 @@ public class ObjectStorageLoader implements Tasklet, StepExecutionListener {
 
             return RepeatStatus.FINISHED;
         } catch (Exception e) {
-            throw new TaskletExecutionException("Object storage loader failed");
+            throw new TaskletExecutionException("Object storage loader failed" + e.getMessage() != null ? e.getMessage() : e.getCause().toString());
         }
     }
 

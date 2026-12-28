@@ -1,28 +1,28 @@
-INSERT INTO ticker_types (code, description, asset_class, locale)
-VALUES ('CS','Common Stock','stocks','us'),
-       ('PFD','Preferred Stock','stocks','us'),
-       ('WARRANT','Warrant','stocks','us'),
-       ('RIGHT','Rights','stocks','us'),
-       ('BOND','Corporate Bond','stocks','us'),
-       ('ETF','Exchange Traded Fund','stocks','us'),
-       ('ETN','Exchange Traded Note','stocks','us'),
-       ('ETV','Exchange Traded Vehicle','stocks','us'),
-       ('SP','Structured Product','stocks','us'),
-       ('ADRC','American Depository Receipt Common','stocks','us'),
-       ('ADRP','American Depository Receipt Preferred','stocks','us'),
-       ('ADRW','American Depository Receipt Warrants','stocks','us'),
-       ('ADRR','American Depository Receipt Rights','stocks','us'),
-       ('FUND','Fund','stocks','us'),
-       ('BASKET','Basket','stocks','us'),
-       ('UNIT','Unit','stocks','us'),
-       ('LT','Liquidating Trust','stocks','us'),
-       ('OS','Ordinary Shares','stocks','us'),
-       ('GDR','Global Depository Receipts','stocks','us'),
-       ('OTHER','Other Security Type','stocks','us'),
-       ('NYRS','New York Registry Shares','stocks','us'),
-       ('AGEN','Agency Bond','stocks','us'),
-       ('EQLK','Equity Linked Bond','stocks','us'),
-       ('ETS','Single-security ETF','stocks','us'),
-       ('IX','Index','indices','us'),
-       ('CRYPTO','Crypto Currency','crypto','global'),
-       ('FX','Forex (Foreign Exchange)','fx','global');
+-- Migración V1.1: Inserción de catálogo maestro ticker_types para Oracle 19c
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('CS', 'Common Stock', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('PFD', 'Preferred Stock', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('WARRANT', 'Warrant', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('RIGHT', 'Rights', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('BOND', 'Corporate Bond', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('ETF', 'Exchange Traded Fund', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('ETN', 'Exchange Traded Note', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('ETV', 'Exchange Traded Vehicle', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('SP', 'Structured Product', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('ADRC', 'American Depository Receipt Common', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('ADRP', 'American Depository Receipt Preferred', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('ADRW', 'American Depository Receipt Warrants', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('ADRR', 'American Depository Receipt Rights', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('FUND', 'Fund', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('BASKET', 'Basket', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('UNIT', 'Unit', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('LT', 'Liquidating Trust', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('OS', 'Ordinary Shares', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('GDR', 'Global Depository Receipts', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('OTHER', 'Other Security Type', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('NYRS', 'New York Registry Shares', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('AGEN', 'Agency Bond', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('EQLK', 'Equity Linked Bond', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('ETS', 'Single-security ETF', 'stocks', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('IX', 'Index', 'indices', 'us');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('CRYPTO', 'Crypto Currency', 'crypto', 'global');
+INSERT INTO ticker_types (code, description, asset_class, locale) VALUES ('FX', 'Forex (Foreign Exchange)', 'fx', 'global');

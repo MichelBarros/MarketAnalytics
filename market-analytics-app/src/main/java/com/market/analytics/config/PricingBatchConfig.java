@@ -163,7 +163,7 @@ public class PricingBatchConfig {
                 .writer(writer)
                 .faultTolerant()
                 .retryLimit(3)
-                .retry(java.io.IOException.class) // Resiliencia ante fallos de disco
+                .retry(java.io.IOException.class)
                 .build();
     }
 
@@ -179,8 +179,8 @@ public class PricingBatchConfig {
                             ON dh.asset_id = ih.asset_id
                             AND dh.period = ih.period
                             AND dh.time = ih.time
-                        WHERE dh.time >= (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '1 day'
-                        ORDER BY dh.provider_ticker ASC, dh.time ASC;
+                        WHERE dh.time >= TRUNC(SYS_EXTRACT_UTC(SYSTIMESTAMP)) - INTERVAL '1' DAY
+                        ORDER BY dh.provider_ticker ASC, dh.time ASC
                     """)
                 .rowMapper(mapper)
                 .fetchSize(this.marketAnalyticsConfigProperties.getBatchConfig().getMirroringChunkSize())
