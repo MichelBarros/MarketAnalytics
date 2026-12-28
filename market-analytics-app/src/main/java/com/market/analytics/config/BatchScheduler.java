@@ -23,7 +23,7 @@ public class BatchScheduler {
     }
 
 //    @Scheduled(cron = "0 30 0 * * 1")
-//    @Scheduled(cron = "0 46 17 * * *")
+//    @Scheduled(cron = "0 9 4 * * *")
     public void scheduleAssetsIncrementalJob() throws Exception {
         JobParameters jobParameters = new JobParametersBuilder()
                 .addLong("executionTime", System.currentTimeMillis())
@@ -34,7 +34,7 @@ public class BatchScheduler {
     }
 
 //    @Scheduled(cron = "0 5 5 * * *")
-    @Scheduled(cron = "0 36 2 * * *")
+    @Scheduled(cron = "0 41 2 * * *")
     public void scheduleDailyPricingJob() throws Exception {
         JobParameters jobParameters = new JobParametersBuilder()
                 .addLong("executionTime", System.currentTimeMillis())

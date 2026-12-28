@@ -7,21 +7,12 @@ import com.market.analytics.domain.TickerDetails;
 import com.market.analytics.domain.TickerSymbols;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.math.NumberUtils;
-import org.postgresql.PGConnection;
-import org.postgresql.copy.CopyManager;
+import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-import java.io.BufferedReader;
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.io.StringReader;
-import java.nio.charset.StandardCharsets;
-import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.List;
 
@@ -121,108 +112,72 @@ public class AssetsRepositoryImpl implements AssetsRepository {
     }
 
     private void copyToStaging(TickerSymbols tickerSymbols) {
-        log.debug("COPY assets_staging");
+        log.debug("Inserting into assets_staging using JDBC Batch");
 
-        this.jdbcTemplate.execute((Connection conn) -> {
-            PGConnection pgConnection = conn.unwrap(PGConnection.class);
-            CopyManager copyManager = pgConnection.getCopyAPI();
+        String insertStagingSql = """
+            INSERT INTO assets_staging (
+                ticker, name, market, locale, primary_exchange, type,
+                active, currency_symbol, currency_name, cik,
+                composite_figi, share_class_figi, base_currency_symbol,
+                base_currency_name, last_updated_utc
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """;
 
-            try(BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(
-                            buildCsvReader(tickerSymbols),
-                            StandardCharsets.UTF_8
-                    )
-            )) {
-                copyManager.copyIn(
-                        """
-                        COPY assets_staging (
-                            ticker,
-                            name,
-                            market,
-                            locale,
-                            primary_exchange,
-                            type,
-                            active,
-                            currency_symbol,
-                            currency_name,
-                            cik,
-                            composite_figi,
-                            share_class_figi,
-                            base_currency_symbol,
-                            base_currency_name,
-                            last_updated_utc
-                        )
-                        FROM STDIN WITH (FORMAT csv, HEADER false, DELIMITER '|')
-                        """,
-                        reader
-                );
-            } catch (Exception e) {
-                throw new RuntimeException(e);
+        List<ResultsTickerDetails> results = tickerSymbols.results();
+
+        jdbcTemplate.batchUpdate(insertStagingSql, new BatchPreparedStatementSetter() {
+            @Override
+            public void setValues(PreparedStatement ps, int i) throws SQLException {
+                ResultsTickerDetails row = results.get(i);
+
+                ps.setString(1, row.ticker());
+                ps.setString(2, row.name());
+                ps.setString(3, row.market());
+                ps.setString(4, row.locale());
+                ps.setString(5, row.primaryExchange());
+                ps.setString(6, getType(row));
+
+                if (row.active() != null) {
+                    ps.setInt(7, row.active() ? 1 : 0);
+                } else {
+                    ps.setNull(7, java.sql.Types.NUMERIC);
+                }
+
+                ps.setString(8, row.currencySymbol());
+                ps.setString(9, row.currencyName());
+
+                if (row.cik() != 0) {
+                    ps.setLong(10, row.cik());
+                } else {
+                    ps.setNull(10, java.sql.Types.INTEGER);
+                }
+
+                ps.setString(11, row.compositeFigi());
+                ps.setString(12, row.shareClassFigi());
+                ps.setString(13, row.baseCurrencySymbol());
+                ps.setString(14, row.baseCurrencyName());
+
+                if (row.lastUpdatedUtc() != null) {
+                    ps.setTimestamp(15, Timestamp.from(row.lastUpdatedUtc()));
+                } else {
+                    ps.setNull(15, java.sql.Types.TIMESTAMP_WITH_TIMEZONE);
+                }
             }
-            return null;
+
+            @Override
+            public int getBatchSize() {
+                return results.size();
+            }
         });
     }
 
-    private InputStream buildCsvReader(TickerSymbols tickerSymbols) {
-        StringBuilder sb = new StringBuilder();
-
-        for (ResultsTickerDetails row : tickerSymbols.results()) {
-            appendNullable(sb, row.ticker()); sb.append(DELIMITER);
-            appendNullable(sb, escape(row.name())); sb.append(DELIMITER);
-            appendNullable(sb, row.market()); sb.append(DELIMITER);
-            appendNullable(sb, row.locale()); sb.append(DELIMITER);
-            appendNullable(sb, row.primaryExchange()); sb.append(DELIMITER);
-            appendNullable(sb, getType(row)); sb.append(DELIMITER);
-            appendNullable(sb, row.active()); sb.append(DELIMITER);
-            appendNullable(sb, row.currencySymbol()); sb.append(DELIMITER);
-            appendNullable(sb, row.currencyName()); sb.append(DELIMITER);
-            appendNullable(sb, row.cik()); sb.append(DELIMITER);
-            appendNullable(sb, row.compositeFigi()); sb.append(DELIMITER);
-            appendNullable(sb, row.shareClassFigi()); sb.append(DELIMITER);
-            appendNullable(sb, row.baseCurrencySymbol()); sb.append(DELIMITER);
-            appendNullable(sb, row.baseCurrencyName()); sb.append(DELIMITER);
-            appendNullable(sb, row.lastUpdatedUtc() != null ? Timestamp.from(row.lastUpdatedUtc()) : null);
-            sb.append('\n');
-        }
-        byte[] bytes = sb.toString().getBytes(StandardCharsets.UTF_8);
-
-        return new ByteArrayInputStream(bytes);
-    }
-
-    private String escape(String value) {
-        if (value == null) return "";
-        return value.replace("\"", "\"\"");
-    }
-
-    private void appendNullable(StringBuilder sb, Object value) {
-        if (value != null) {
-            sb.append(value);
-        }
-    }
-
     private void upsertFromStaging() {
-        log.debug("UPSERT assets from staging");
+        log.debug("UPSERT assets from staging using Oracle MERGE INTO");
 
         jdbcTemplate.update("""
-                INSERT INTO assets (
-                    ticker,
-                    name,
-                    market,
-                    locale,
-                    primary_exchange,
-                    type,
-                    ticker_type_id,
-                    active,
-                    currency_symbol,
-                    currency_name,
-                    cik,
-                    composite_figi,
-                    share_class_figi,
-                    base_currency_symbol,
-                    base_currency_name,
-                    last_updated_utc
-                )
-                SELECT
+            MERGE INTO assets dest
+            USING (
+                SELECT 
                     s.ticker,
                     s.name,
                     s.market,
@@ -242,25 +197,39 @@ public class AssetsRepositoryImpl implements AssetsRepository {
                 FROM assets_staging s
                 JOIN ticker_types tt
                     ON tt.code = s.type
-                ON CONFLICT (ticker, market)
-                DO UPDATE SET
-                    name = EXCLUDED.name,
-                    locale = EXCLUDED.locale,
-                    primary_exchange = EXCLUDED.primary_exchange,
-                    type = EXCLUDED.type,
-                    ticker_type_id = EXCLUDED.ticker_type_id,
-                    active = EXCLUDED.active,
-                    currency_symbol = EXCLUDED.currency_symbol,
-                    currency_name = EXCLUDED.currency_name,
-                    cik = EXCLUDED.cik,
-                    composite_figi = EXCLUDED.composite_figi,
-                    share_class_figi = EXCLUDED.share_class_figi,
-                    base_currency_symbol = EXCLUDED.base_currency_symbol,
-                    base_currency_name = EXCLUDED.base_currency_name,
-                    last_updated_utc = EXCLUDED.last_updated_utc;
-                """);
+            ) src
+            ON (dest.ticker = src.ticker AND dest.market = src.market)
+            WHEN MATCHED THEN
+                UPDATE SET
+                    dest.name = src.name,
+                    dest.locale = src.locale,
+                    dest.primary_exchange = src.primary_exchange,
+                    dest.type = src.type,
+                    dest.ticker_type_id = src.ticker_type_id,
+                    dest.active = src.active,
+                    dest.currency_symbol = src.currency_symbol,
+                    dest.currency_name = src.currency_name,
+                    dest.cik = src.cik,
+                    dest.composite_figi = src.composite_figi,
+                    dest.share_class_figi = src.share_class_figi,
+                    dest.base_currency_symbol = src.base_currency_symbol,
+                    dest.base_currency_name = src.base_currency_name,
+                    dest.last_updated_utc = src.last_updated_utc
+            WHEN NOT MATCHED THEN
+                INSERT (
+                    ticker, name, market, locale, primary_exchange, type,
+                    ticker_type_id, active, currency_symbol, currency_name,
+                    cik, composite_figi, share_class_figi, base_currency_symbol,
+                    base_currency_name, last_updated_utc
+                ) VALUES (
+                    src.ticker, src.name, src.market, src.locale, src.primary_exchange, src.type,
+                    src.ticker_type_id, src.active, src.currency_symbol, src.currency_name,
+                    src.cik, src.composite_figi, src.share_class_figi, src.base_currency_symbol,
+                    src.base_currency_name, src.last_updated_utc
+                )
+            """);
 
-        jdbcTemplate.update("TRUNCATE assets_staging");
+        jdbcTemplate.execute("DELETE FROM assets_staging");
     }
 
 }

@@ -3,23 +3,26 @@ logging:
     com.market.analytics: DEBUG
 
 spring:
+  main:
+    allow-bean-definition-overriding: true
   codec:
     max-in-memory-size: 10MB
   datasource:
-    diver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://localhost:5432/market-analytics?forceBinary=true&serverTimezone=UTC
+    diver-class-name: oracle.jdbc.OracleDriver
+    url: ${DATABASE_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
   flyway:
     enabled: true
     locations: classpath:db/migration
+    baseline-version: 0
     baseline-on-migrate: true
     validate-on-migrate: true
   jpa:
     show-sql: true
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
+        dialect: org.hibernate.dialect.OracleDialect
     hibernate:
       ddl-auto: validate
   batch:
@@ -54,7 +57,7 @@ market-analytics:
 databases:
   datasource:
     dataHistory:
-      diver-class-name: org.postgresql.Driver
-      jdbc-url: jdbc:postgresql://localhost:5432/market-analytics
+      diver-class-name: oracle.jdbc.OracleDriver
+      jdbc-url: ${DATABASE_URL}
       password: ${DB_PASSWORD}
       username: ${DB_USERNAME}
